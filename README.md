@@ -1,25 +1,22 @@
 # compose-helper
 
-Scripts that wrap `docker compose` with consistent project naming, env file handling, and shorthand commands for common workflows. Copy the right one for your platform into any docker-compose project and it works.
+A single-file wrapper around `docker compose` that you copy into a project, next to its `docker-compose.yaml`. It pins the project name, picks the right env file, and gives you short commands for the everyday build/start/stop cycle.
 
-| Platform | File |
-|----------|------|
-| Linux / macOS | `compose-helper.sh` (bash) |
-| Windows CMD | `compose-helper.cmd` |
-| Windows PowerShell | `compose-helper.ps1` |
-| Any (Python 3) | `compose-helper.py` |
+| Platform | File | Run as |
+|----------|------|--------|
+| Linux / macOS | `compose-helper.sh` | `./compose-helper.sh <command>` |
+| Windows | `compose-helper.ps1` | `.\compose-helper.ps1 <command>` |
 
-All four are feature-equivalent.
+Both scripts are feature-equivalent. Examples below use `./compose-helper.sh`; substitute `.\compose-helper.ps1` on Windows.
 
-> **⚠️ Intended for development use only ⚠️**
-> ---
-> Do not use in production or CI/CD pipelines without careful review — `down` removes volumes, env files are sourced and exported into the process, and there is no access control or dry-run mode.
+> **⚠️ For local development only.**
+> Do not use in production or CI/CD pipelines — `down` removes volumes, env files are sourced and exported into the process, and there is no access control or dry-run mode.
 
 ## Quick install
 
-Run from inside your project directory (alongside `docker-compose.yaml`). Each installer downloads the script and sets up `compose-helper.env` from the bundled example — or checks your existing one for new keys if it's already there.
+Run from inside your project directory (alongside `docker-compose.yaml`). The installer downloads the script and creates `compose-helper.env` from the bundled example — or, if you already have one, tells you which new keys it's missing. It then asks whether to also install the [Cline agent rule & skill](#cline-agent-rule--skill) (defaults to No).
 
-### Linux / macOS — bash
+**Linux / macOS**
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/jpbaking/compose-helper/main/.install-helper/install.sh | bash
@@ -33,134 +30,121 @@ wget -qO- https://raw.githubusercontent.com/jpbaking/compose-helper/main/.instal
 
 </details>
 
-### Linux / macOS — Python
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/jpbaking/compose-helper/main/.install-helper/install-py.sh | bash
-```
-
-<details><summary>wget alternative</summary>
-
-```sh
-wget -qO- https://raw.githubusercontent.com/jpbaking/compose-helper/main/.install-helper/install-py.sh | bash
-```
-
-</details>
-
-### Windows CMD
-
-```cmd
-curl -fsSL https://raw.githubusercontent.com/jpbaking/compose-helper/main/.install-helper/install.cmd -o "%TEMP%\dch-install.cmd" && "%TEMP%\dch-install.cmd"
-```
-
-### Windows PowerShell — ps1
+**Windows PowerShell**
 
 ```powershell
 irm https://raw.githubusercontent.com/jpbaking/compose-helper/main/.install-helper/install.ps1 | iex
 ```
 
-### Windows PowerShell — Python
+Prefer to install by hand? See [Manual setup](#manual-setup).
 
-```powershell
-irm https://raw.githubusercontent.com/jpbaking/compose-helper/main/.install-helper/install-py.ps1 | iex
+## Commands
+
+Shorthand commands take **exactly one argument**. Anything else passes straight through to `docker compose` — see [Pass-through](#pass-through-to-docker-compose).
+
+| Command   | What it does | Caution |
+|-----------|--------------|---------|
+| `up`      | Build images → start detached → follow logs | ⏳ blocks on logs; Ctrl-C stops following, containers keep running |
+| `rebuild` | Build images → start detached | |
+| `build`   | Build images only (no start) | |
+| `pull`    | Pull images | |
+| `start`   | Start detached — **no build, no pull** | stale images if you changed a Dockerfile |
+| `restart` | Stop → start detached — **no build, no pull** | |
+| `stop`    | Stop containers, remove orphans — **data volumes kept** | |
+| `down`    | Stop containers, remove orphans **and delete named volumes** | 🗑️ **destroys data** — databases, caches, everything |
+| `logs`    | Follow logs from the last N lines | ⏳ blocks until Ctrl-C |
+
+Two commands to remember:
+
+- **`stop` vs `down`:** `stop` preserves your data. `down` is a clean-slate reset that deletes named volumes. If in doubt, use `stop`.
+- **`start` never builds:** after changing a Dockerfile, a build context, or `docker-compose.yaml` itself, use `rebuild`.
+
+A typical day:
+
+```sh
+./compose-helper.sh up            # morning: build, start, watch logs
+# Ctrl-C when you've seen enough — containers keep running
+./compose-helper.sh logs          # peek at logs again later
+./compose-helper.sh rebuild       # after code/Dockerfile changes
+./compose-helper.sh stop          # evening: stop, keep data
 ```
 
----
+## Rules for AI agents
 
-## Setup
+If you are an AI agent (or writing automation) operating in a project that contains this script, follow these rules. Machine-readable versions ship in [`.clinerules/`](.clinerules/compose-helper.md) and [`.cline/skills/compose-helper/`](.cline/skills/compose-helper/SKILL.md) — see [Cline agent rule & skill](#cline-agent-rule--skill).
 
-### Linux / macOS
+1. **Always use this script** for compose operations — never `docker compose` or `docker-compose` directly. Calling docker compose yourself can create a duplicate project with a different name.
+2. **Never run `down`** unless the user explicitly asked to wipe or reset data. It deletes named volumes. To stop containers, run `stop`.
+3. **Never run `up` or `logs`** (the one-argument shorthands). Both follow logs forever and will hang your session. Use the alternatives below.
+4. **Two or more arguments bypass the shorthands** and go straight to `docker compose`. Use that deliberately for anything not in the table — and remember `up -d` is raw docker compose, *not* the `up` shorthand.
+5. **`start` and `restart` never build.** After editing a Dockerfile, build context, or `docker-compose.yaml`, run `rebuild`.
+6. **Run the script as-is from where it lives.** Do not `cd` elsewhere first, and do not add your own `-p` or `-f` flags — it pins those itself.
 
-1. Copy `compose-helper.sh` into your project directory alongside `docker-compose.yaml`.
-2. Make it executable: `chmod +x compose-helper.sh`
+| Goal | ✅ Run this | ❌ Not this |
+|------|------------|------------|
+| Build and start everything | `./compose-helper.sh rebuild` | `up` — blocks forever |
+| Read logs | `./compose-helper.sh logs --tail=100` | `logs` — blocks forever |
+| Logs for one service | `./compose-helper.sh logs --tail=100 <service>` | `docker logs <container>` |
+| Stop containers | `./compose-helper.sh stop` | `down` — deletes data |
+| List running services | `./compose-helper.sh ps` | `docker ps` |
+| Validate the compose file | `./compose-helper.sh --profile build config --quiet` | `docker compose config` |
+| Shell into a service | `./compose-helper.sh exec <service> sh` | `docker exec …` |
+
+Creating or editing `docker-compose.yaml` in a project that uses this script? Follow [the `--profile build` convention](#the---profile-build-convention-optional).
+
+## How it works
+
+Every invocation expands to:
+
+```
+docker compose -p <project> -f <compose-file> [--env-file <env-file>] <args>
+```
+
+- **`<project>`** — the directory name the script lives in, or `DCH_PROJECT_NAME` from `compose-helper.env` if set. Pinning it prevents docker compose from deriving the name from the caller's working directory, which silently creates duplicate projects when invoked from different places or via symlink.
+- **`<compose-file>`** — `docker-compose.yaml`, falling back to `docker-compose.yml`. The script errors out if neither exists.
+- **`<env-file>`** — the first of `.env` (project root) or `.config/.env` that exists. If neither exists, no `--env-file` flag is added.
+
+The bash script resolves symlinks to its real location, so you can symlink it anywhere and it still operates on its own project folder. (PowerShell does not resolve symlinks — keep `compose-helper.ps1` physically in the project directory.)
+
+Both scripts prefer the compose v2 plugin (`docker compose`) and fall back to the standalone v1 binary (`docker-compose`) if the plugin is not available.
+
+## Pass-through to docker compose
+
+Passing **two or more arguments** — or a single argument that isn't a shorthand — routes the call directly to `docker compose`, still with the pinned project name, compose file, and env file:
+
+```sh
+./compose-helper.sh up               # shorthand: build → start → follow logs
+./compose-helper.sh up -d            # pass-through: raw `docker compose up -d`
+./compose-helper.sh ps               # pass-through: `docker compose ps`
+./compose-helper.sh logs --tail=50   # pass-through: bounded logs, returns immediately
+./compose-helper.sh exec api sh      # pass-through: shell into the `api` service
+```
+
+This is the intended escape hatch: any docker compose feature works through the script, so there is never a reason to call `docker compose` directly in a project that has it.
+
+## Manual setup
+
+1. Copy `compose-helper.sh` (Linux/macOS) or `compose-helper.ps1` (Windows) into your project directory, alongside `docker-compose.yaml`.
+2. Linux/macOS: make it executable — `chmod +x compose-helper.sh`
 3. Optionally copy `compose-helper.env.example` to `compose-helper.env` and adjust values.
 
 ```
 my-project/
-├── compose-helper.sh       # this script
+├── compose-helper.sh       # or compose-helper.ps1 on Windows
 ├── compose-helper.env      # optional — configures the script itself
 ├── docker-compose.yaml
-└── .env                    # optional — passed to docker compose as --env-file
+└── .env                    # optional — variables for docker-compose.yaml
 ```
 
-The script can also be called through a symlink — it always resolves to its real location, so the working directory is always the project folder regardless of where you call it from.
+Windows: if PowerShell blocks the script, allow local scripts once:
 
-### Windows CMD
-
-1. Copy `compose-helper.cmd` into your project directory alongside `docker-compose.yaml`.
-2. Optionally copy `compose-helper.env.example` to `compose-helper.env` and adjust values.
-
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
-my-project/
-├── compose-helper.cmd      # this script
-├── compose-helper.env      # optional — configures the script itself
-├── docker-compose.yaml
-└── .env                    # optional — passed to docker compose as --env-file
-```
-
-> **Note:** CMD does not resolve symlinks. Place the script directly in the project directory.
-
-### Windows PowerShell
-
-1. Copy `compose-helper.ps1` into your project directory alongside `docker-compose.yaml`.
-2. Optionally copy `compose-helper.env.example` to `compose-helper.env` and adjust values.
-3. If blocked by execution policy, allow local scripts once:
-   ```powershell
-   Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-   ```
-
-```
-my-project/
-├── compose-helper.ps1      # this script
-├── compose-helper.env      # optional — configures the script itself
-├── docker-compose.yaml
-└── .env                    # optional — passed to docker compose as --env-file
-```
-
-Run it as `.\compose-helper.ps1 <command>`.
-
-> **Note:** PowerShell does not automatically resolve symlinks via `$PSScriptRoot`. Place the script directly in the project directory.
-
-### Any platform (Python 3)
-
-Requires Python 3.6+ on the PATH (`python3` on Linux/macOS, `python` or `py` on Windows).
-
-1. Copy `compose-helper.py` into your project directory alongside `docker-compose.yaml`.
-2. Optionally copy `compose-helper.env.example` to `compose-helper.env` and adjust values.
-3. On Linux/macOS, make it executable: `chmod +x compose-helper.py`
-
-```
-my-project/
-├── compose-helper.py       # this script
-├── compose-helper.env      # optional — configures the script itself
-├── docker-compose.yaml
-└── .env                    # optional — passed to docker compose as --env-file
-```
-
-Run it as `./compose-helper.py <command>` (Linux/macOS) or `python compose-helper.py <command>` (Windows).
-
-The Python version resolves symlinks via `os.path.realpath`, so it can safely be called through a symlink on all platforms.
-
-## Commands
-
-| Command   | What it does |
-|-----------|--------------|
-| `up`      | Rebuild → start detached → follow logs |
-| `rebuild` | Rebuild → start detached |
-| `build`   | Rebuild only (no start) |
-| `pull`    | Pull images |
-| `start`   | Start detached (no pull/build) |
-| `restart` | Stop → start detached (no pull/build) |
-| `stop`    | Stop with timeout, remove orphan containers |
-| `down`    | Stop with timeout, remove orphans and **named volumes** |
-| `logs`    | Follow logs from the last N lines |
-| *(other)* | Pass-through to `docker compose`; any call with 2+ arguments always bypasses named commands |
-
-> **`down` removes volumes.** Use it when you want a clean slate. Use `stop` when you want to preserve data.
 
 ## Configuration
 
-Script behaviour is controlled by environment variables. Set them in `compose-helper.env` (alongside the script), or export them in your shell before calling the script. The env file takes precedence over the calling shell.
+Script behaviour is controlled by `compose-helper.env`, placed alongside the script (see `compose-helper.env.example` for a ready-to-copy template). Values there override variables inherited from your shell.
 
 | Variable            | Default        | Description |
 |---------------------|----------------|-------------|
@@ -168,52 +152,58 @@ Script behaviour is controlled by environment variables. Set them in `compose-he
 | `DCH_STOP_TIMEOUT`  | `30`           | Seconds to wait for graceful shutdown before killing containers |
 | `DCH_LOGS_TAIL`     | `10`           | Lines of existing log output shown before following live output |
 
-See `compose-helper.env.example` for a ready-to-copy template.
+### Two env files — don't mix them up
 
-## Env file discovery
+| File | Consumed by | Purpose |
+|------|-------------|---------|
+| `.env` (or `.config/.env`) | docker compose | `${VAR}` substitution inside `docker-compose.yaml` |
+| `compose-helper.env` | the script | Script settings only (`DCH_*` variables above) |
 
-The script looks for a `docker compose` env file (`--env-file`) in the following order:
-
-1. `.env` in the project root
-2. `.config/.env` — for projects that keep config out of the root
-
-Whichever is found first is passed to every `docker compose` invocation. If neither exists, no `--env-file` flag is added.
-
-This env file is for **container variable substitution** (values referenced inside `docker-compose.yaml`). It is separate from `compose-helper.env`, which configures the script itself.
-
-## Project naming
-
-By default the project name is the directory name (`-p <dirname>`). This prevents docker compose from deriving the name from the caller's working directory, which can silently create duplicate projects when the script is called from different locations or via symlink.
-
-Set `DCH_PROJECT_NAME` in `compose-helper.env` to override it:
-
-```
-DCH_PROJECT_NAME=my-custom-name
-```
+Variables your containers need go in `.env`. Never put them in `compose-helper.env` — and vice versa.
 
 ## The `--profile build` convention (optional)
 
-The `build`, `rebuild`, and `up` commands use `--profile build` when running `docker compose build`. This supports a pattern where services that exist solely to produce a local image are placed under the `build` profile in `docker-compose.yaml`:
+The `build`, `rebuild`, and `up` commands run `docker compose --profile build build --pull`. This supports a pattern that separates *services that produce a local image* from *services that run*:
 
 ```yaml
 services:
+  # BUILDER: only exists to produce an image. Built by `build`/`rebuild`/`up`,
+  # never started.
   my-app-builder:
-    profiles: [build]
-    build: ./my-app
-    image: my-app:local
+    profiles: [build]         # visible only when --profile build is passed
+    build: ./my-app           # directory containing the Dockerfile
+    image: my-app:local       # required — the tag the build produces
 
+  # RUNTIME: consumes the image. No build: block.
   my-app:
-    image: my-app:local
-    # ... no build: block; uses the image produced above
+    image: my-app:local       # must match the builder's tag exactly
+
+  # Pulled images need no profile and no builder.
+  postgres:
+    image: postgres:16
 ```
 
-Running `compose-helper build` builds the `build`-profile services and tags the images. Running `compose-helper start` then starts the regular services using those images.
+Rules when writing a compose file for this pattern:
+
+- Every service with a `build:` block gets `profiles: [build]` **and** an explicit `image:` tag.
+- Runtime services reference that same tag and have no `build:` block.
+- Never `depends_on` a builder service — builders are built, never started.
+- The profile name must be exactly `build`; the scripts hard-code it.
+
+Why bother: `start`/`restart` stay fast and side-effect-free (they never compile anything), while `build --pull` refreshes base images instead of reusing stale cached layers.
 
 If you don't use this pattern, the `--profile build` flag is harmless — it simply targets no services during the build step.
 
-## docker compose v1 vs v2
+## Cline agent rule & skill
 
-All scripts prefer the v2 plugin (`docker compose`) and fall back to the standalone v1 binary (`docker-compose`) if the plugin is not available.
+The repo ships assets that teach AI coding agents (Cline, and anything else that reads `.clinerules/` or Anthropic-style skills) to use compose-helper safely:
+
+| File | What it does |
+|------|--------------|
+| [`.clinerules/compose-helper.md`](.clinerules/compose-helper.md) | Always-loaded rule: the same hard rules as [Rules for AI agents](#rules-for-ai-agents), in the agent's context on every turn |
+| [`.cline/skills/compose-helper/SKILL.md`](.cline/skills/compose-helper/SKILL.md) | On-demand skill: creating/modifying `docker-compose.yaml` with the `--profile build` convention, plus an edit → build → verify workflow |
+
+The installers offer to set these up (defaults to No), or copy the two paths into your project manually.
 
 ## License
 
