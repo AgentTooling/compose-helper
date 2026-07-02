@@ -46,5 +46,25 @@ try {
     Remove-Item $TempExample -ErrorAction SilentlyContinue
 }
 
+Write-Host "==> Cline agent assets (rule + skill for AI coding agents)..."
+# Read-Host prompts on the console even under `irm | iex`; in a truly
+# non-interactive session, skip and default to No.
+$InstallCline = $false
+if ([Environment]::UserInteractive) {
+    $reply = Read-Host "    Install into .clinerules\ and .cline\skills\? [y/N]"
+    $InstallCline = $reply -match '^[Yy]'
+} else {
+    Write-Host "    No interactive session -- skipping."
+}
+if ($InstallCline) {
+    New-Item -ItemType Directory -Force -Path ".clinerules", ".cline\skills\compose-helper" | Out-Null
+    Invoke-WebRequest "$Base/.clinerules/compose-helper.md" -OutFile ".clinerules\compose-helper.md"
+    Invoke-WebRequest "$Base/.cline/skills/compose-helper/SKILL.md" -OutFile ".cline\skills\compose-helper\SKILL.md"
+    Write-Host "    Installed .clinerules\compose-helper.md"
+    Write-Host "    Installed .cline\skills\compose-helper\SKILL.md"
+} else {
+    Write-Host "    Skipped."
+}
+
 Write-Host ""
 Write-Host "Done. Run: .\$Script --help"
