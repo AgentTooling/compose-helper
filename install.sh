@@ -147,8 +147,8 @@ EOF
     if _has_text ".gitignore" "$GI_MARK"; then
         echo "    Kept existing .gitignore compose-helper block"
     else
+        if [[ -s .gitignore ]]; then printf '\n' >> .gitignore; fi
         {
-            [[ -s .gitignore ]] && printf '\n'
             printf '%s\n' "$GI_MARK"
             printf '.agents/skills/compose-helper/\n.claude/skills/compose-helper/\n'
             printf '.agents/rules/compose-helper.md\n.claude/rules/compose-helper.md\n.clinerules/compose-helper.md\n'
