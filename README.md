@@ -14,18 +14,26 @@ Both scripts are feature-equivalent. Examples below use `./compose-helper.sh`; s
 
 ## Quick install
 
-Run from inside your project directory (alongside `docker-compose.yaml`). The installer downloads the script and creates `compose-helper.env` from the bundled example — or, if you already have one, tells you which new keys it's missing. It then asks whether to also install the [Cline agent rule & skill](#cline-agent-rule--skill) (defaults to No).
+**Preferred: let your AI agent install it.** An agent merges with whatever your project already has (existing `AGENTS.md` / `CLAUDE.md` content, ignore rules, same-named skills) instead of colliding with it. Paste this into your coding agent from the project root:
+
+```
+Fetch https://raw.githubusercontent.com/jpbaking/compose-helper/main/AGENT-INSTALL.md and follow its instructions exactly to install compose-helper into this project. Merge with — never blindly overwrite — any existing AGENTS.md, CLAUDE.md, rule, or ignore files, and report every file you created or changed.
+```
+
+The procedure in [AGENT-INSTALL.md](./AGENT-INSTALL.md) installs the wrapper script, the [universal agent rule & skill](#agent-rule--skill), conditional `AGENTS.md` / `CLAUDE.md` pointers, and gitignores the generated adapters.
+
+**Alternative: the script installer.** Run from inside your project directory (alongside `docker-compose.yaml`). It downloads the script and creates `compose-helper.env` from the bundled example — or, if you already have one, tells you which new keys it's missing. It then asks whether to also install the [agent rule & skill](#agent-rule--skill) (defaults to Yes).
 
 **Linux / macOS**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/jpbaking/compose-helper/main/.install-helper/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/jpbaking/compose-helper/main/install.sh | bash
 ```
 
 <details><summary>wget alternative</summary>
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/jpbaking/compose-helper/main/.install-helper/install.sh | bash
+wget -qO- https://raw.githubusercontent.com/jpbaking/compose-helper/main/install.sh | bash
 ```
 
 </details>
@@ -33,7 +41,7 @@ wget -qO- https://raw.githubusercontent.com/jpbaking/compose-helper/main/.instal
 **Windows PowerShell**
 
 ```powershell
-irm https://raw.githubusercontent.com/jpbaking/compose-helper/main/.install-helper/install.ps1 | iex
+irm https://raw.githubusercontent.com/jpbaking/compose-helper/main/install.ps1 | iex
 ```
 
 Prefer to install by hand? See [Manual setup](#manual-setup).
@@ -71,7 +79,7 @@ A typical day:
 
 ## Rules for AI agents
 
-If you are an AI agent (or writing automation) operating in a project that contains this script, follow these rules. Machine-readable versions ship in [`.clinerules/`](.clinerules/compose-helper.md) and [`.cline/skills/compose-helper/`](.cline/skills/compose-helper/SKILL.md) — see [Cline agent rule & skill](#cline-agent-rule--skill).
+If you are an AI agent (or writing automation) operating in a project that contains this script, follow these rules. Machine-readable versions ship as a shared rule ([`rules/shared/compose-helper.md`](rules/shared/compose-helper.md)) and a portable Agent Skill ([`skills/shared/compose-helper/`](skills/shared/compose-helper/SKILL.md)) — see [Agent rule & skill](#agent-rule--skill).
 
 1. **Always use this script** for compose operations — never `docker compose` or `docker-compose` directly. Calling docker compose yourself can create a duplicate project with a different name.
 2. **Never run `down`** unless the user explicitly asked to wipe or reset data. It deletes named volumes. To stop containers, run `stop`.
@@ -194,16 +202,16 @@ Why bother: `start`/`restart` stay fast and side-effect-free (they never compile
 
 If you don't use this pattern, the `--profile build` flag is harmless — it simply targets no services during the build step.
 
-## Cline agent rule & skill
+## Agent rule & skill
 
-The repo ships assets that teach AI coding agents (Cline, and anything else that reads `.clinerules/` or Anthropic-style skills) to use compose-helper safely:
+The repo ships universal assets that teach AI coding agents — Codex, Claude Code, Google Antigravity, and Cline — to use compose-helper safely:
 
-| File | What it does |
-|------|--------------|
-| [`.clinerules/compose-helper.md`](.clinerules/compose-helper.md) | Always-loaded rule: the same hard rules as [Rules for AI agents](#rules-for-ai-agents), in the agent's context on every turn |
-| [`.cline/skills/compose-helper/SKILL.md`](.cline/skills/compose-helper/SKILL.md) | On-demand skill: creating/modifying `docker-compose.yaml` with the `--profile build` convention, plus an edit → build → verify workflow |
+| Canonical source | What it does | Installed to |
+|------|--------------|--------------|
+| [`rules/shared/compose-helper.md`](rules/shared/compose-helper.md) | Always-loaded rule: the same hard rules as [Rules for AI agents](#rules-for-ai-agents), in the agent's context on every turn | `.agents/rules/`, `.claude/rules/`, `.clinerules/` |
+| [`skills/shared/compose-helper/SKILL.md`](skills/shared/compose-helper/SKILL.md) | On-demand [Agent Skill](https://agentskills.io/): creating/modifying `docker-compose.yaml` with the `--profile build` convention, plus an edit → build → verify workflow | `.agents/skills/` (Codex, Antigravity, current Cline) and `.claude/skills/` (Claude Code) |
 
-The installers offer to set these up (defaults to No), or copy the two paths into your project manually.
+Both install paths set these up ([AGENT-INSTALL.md](./AGENT-INSTALL.md) always; the script installer asks, defaulting to Yes). The installed adapter copies are generated files and get gitignored in the target project; the appended `AGENTS.md` pointer and `CLAUDE.md` import stay committable and are worded to degrade safely on a fresh clone where the gitignored adapters are absent (re-run either installer to regenerate them). Invocation: ask your agent to use the `compose-helper` skill — Codex selects it via a `$` mention, while Claude Code, Antigravity, and Cline also support `/compose-helper`.
 
 ## License
 
