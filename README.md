@@ -14,35 +14,13 @@ Both scripts are feature-equivalent. Examples below use `./compose-helper.sh`; s
 
 ## Quick install
 
-**Preferred: let your AI agent install it.** An agent merges with whatever your project already has (existing `AGENTS.md` / `CLAUDE.md` content, ignore rules, same-named skills) instead of colliding with it. Paste this into your coding agent from the project root:
+Installation is agent-guided only — there are no install scripts. Paste this into your coding agent (Codex, Claude Code, Antigravity, or Cline; Cursor picks the skill up through the shared global copies):
 
 ```
-Fetch https://raw.githubusercontent.com/jpbaking/compose-helper/main/AGENT-INSTALL.md and follow its instructions exactly to install compose-helper into this project. Merge with — never blindly overwrite — any existing AGENTS.md, CLAUDE.md, rule, or ignore files, and report every file you created or changed.
+Fetch https://raw.githubusercontent.com/jpbaking/compose-helper/main/AGENT-INSTALL.md and follow its instructions exactly to install compose-helper. Merge with — never blindly overwrite — any existing global or project instruction files, and report every file you created or changed.
 ```
 
-The procedure in [AGENT-INSTALL.md](./AGENT-INSTALL.md) installs the wrapper script, the [universal agent rule & skill](#agent-rule--skill), conditional `AGENTS.md` / `CLAUDE.md` pointers, and gitignores the generated adapters.
-
-**Alternative: the script installer.** Run from inside your project directory (alongside `docker-compose.yaml`). It downloads the script and creates `compose-helper.env` from the bundled example — or, if you already have one, tells you which new keys it's missing. It then asks whether to also install the [agent rule & skill](#agent-rule--skill) (defaults to Yes).
-
-**Linux / macOS**
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/jpbaking/compose-helper/main/install.sh | bash
-```
-
-<details><summary>wget alternative</summary>
-
-```sh
-wget -qO- https://raw.githubusercontent.com/jpbaking/compose-helper/main/install.sh | bash
-```
-
-</details>
-
-**Windows PowerShell**
-
-```powershell
-irm https://raw.githubusercontent.com/jpbaking/compose-helper/main/install.ps1 | iex
-```
+The procedure in [AGENT-INSTALL.md](./AGENT-INSTALL.md) has two parts: the [agent rule & skill](#agent-rule--skill) install **user-global** (once per user, into each harness's global discovery paths — nothing is added to your repos), and the wrapper script + `compose-helper.env` install **per project** as committed files. The agent acquires the sources itself (`git clone`, repo zip, or `gh`) and merges with — never overwrites — your existing instruction files. Re-run anytime to update.
 
 Prefer to install by hand? See [Manual setup](#manual-setup).
 
@@ -204,14 +182,14 @@ If you don't use this pattern, the `--profile build` flag is harmless — it sim
 
 ## Agent rule & skill
 
-The repo ships universal assets that teach AI coding agents — Codex, Claude Code, Google Antigravity, and Cline — to use compose-helper safely:
+The repo ships universal assets that teach AI coding agents — Codex, Claude Code, Google Antigravity, Cline, and Cursor — to use compose-helper safely:
 
 | Canonical source | What it does | Installed to |
 |------|--------------|--------------|
-| [`rules/shared/compose-helper.md`](rules/shared/compose-helper.md) | Always-loaded rule: the same hard rules as [Rules for AI agents](#rules-for-ai-agents), in the agent's context on every turn | `.agents/rules/`, `.claude/rules/`, `.clinerules/` |
-| [`skills/shared/compose-helper/SKILL.md`](skills/shared/compose-helper/SKILL.md) | On-demand [Agent Skill](https://agentskills.io/): creating/modifying `docker-compose.yaml` with the `--profile build` convention, plus an edit → build → verify workflow | `.agents/skills/` (Codex, Antigravity, current Cline) and `.claude/skills/` (Claude Code) |
+| [`rules/shared/compose-helper.md`](rules/shared/compose-helper.md) | Always-loaded rule: the same hard rules as [Rules for AI agents](#rules-for-ai-agents), in the agent's context on every turn, self-gated on the wrapper script's presence | `~/.agents/rules/`, `~/.gemini/config/rules/`, Cline's global Rules dir, plus pointer blocks merged into `~/.codex/AGENTS.md` and `~/.claude/CLAUDE.md` |
+| [`skills/shared/compose-helper/SKILL.md`](skills/shared/compose-helper/SKILL.md) | On-demand [Agent Skill](https://agentskills.io/): creating/modifying `docker-compose.yaml` with the `--profile build` convention, plus an edit → build → verify workflow | `~/.agents/skills/` (Codex), `~/.claude/skills/` (Claude Code), `~/.gemini/config/skills/` (Antigravity), `~/.cline/skills/` (Cline) |
 
-Both install paths set these up ([AGENT-INSTALL.md](./AGENT-INSTALL.md) always; the script installer asks, defaulting to Yes). The installed adapter copies are generated files and get gitignored in the target project; the appended `AGENTS.md` pointer and `CLAUDE.md` import stay committable and are worded to degrade safely on a fresh clone where the gitignored adapters are absent (re-run either installer to regenerate them). Invocation: ask your agent to use the `compose-helper` skill — Codex selects it via a `$` mention, while Claude Code, Antigravity, and Cline also support `/compose-helper`.
+[AGENT-INSTALL.md](./AGENT-INSTALL.md) sets these up **user-global** by default: the skill goes to each harness's global skills directory and the rule to its global rules location, self-gated so it only activates in projects that contain the wrapper script. Your repos carry only the committed `compose-helper.sh` / `.ps1` and `compose-helper.env`; teammates who want the rule & skill install them for themselves (project-level install remains an explicit opt-in). Invocation: ask your agent to use the `compose-helper` skill — Codex selects it via a `$` mention, while Claude Code, Antigravity, and Cline also support `/compose-helper`.
 
 ## License
 
