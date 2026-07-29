@@ -31,25 +31,30 @@ Copy from this staging directory in the steps below; delete it when done.
 
 Check for a same-named `compose-helper` skill in every global location
 below, and in the current project's `.agents/skills/`, `.claude/skills/`,
-`.cline/skills/` if you are inside one. Report any collision — a same-named
-skill in another location can shadow or duplicate this one.
+`.cline/skills/`, `.clinerules/skills/`, and `.pi/skills/` if you are inside
+one. Report any collision—a same-named skill in another location can shadow
+or duplicate this one. Also check for this toolkit's legacy rule copies under
+`~/.gemini/config/rules/` and the Cline Rules directories; they must not
+remain active beside the new global pointer.
+
+Confirm which of Antigravity CLI, Codex, Claude Code, Cline, and Pi the user
+wants. Do not infer consent from detected configuration directories.
 
 ### A3. Install the skill (byte-identical copies)
 
-Copy `skills/shared/compose-helper/SKILL.md` to each of these, creating
-directories as needed, only for the harnesses the user actually uses (ask if
-unclear; installing for all four is a safe default):
+Copy `.agents/skills/compose-helper/` as a whole to the selected global
+locations, creating directories as needed:
 
 | Harness | Destination |
 | --- | --- |
-| Codex | `~/.agents/skills/compose-helper/SKILL.md` |
-| Claude Code | `~/.claude/skills/compose-helper/SKILL.md` |
-| Antigravity | `~/.gemini/config/skills/compose-helper/SKILL.md` |
-| Cline | `~/.cline/skills/compose-helper/SKILL.md` |
+| Antigravity CLI (`agy`) | `~/.gemini/antigravity-cli/skills/compose-helper/` |
+| Codex | `~/.agents/skills/compose-helper/` |
+| Claude Code | `~/.claude/skills/compose-helper/` |
+| Cline | `~/.cline/skills/compose-helper/` |
+| Pi | `~/.agents/skills/compose-helper/` |
 
-Cursor needs **no separate copy**: it natively discovers `~/.agents/skills/`
-(and `~/.claude/skills/` / `~/.codex/skills/` as compatibility paths). Do
-not install to `~/.cursor/skills/` — that would create a duplicate.
+Codex and Pi share one physical `~/.agents/skills/` copy. If both are
+selected, install it once.
 
 All copies must stay byte-identical to the canonical source.
 
@@ -58,16 +63,23 @@ All copies must stay byte-identical to the canonical source.
 The rule body self-gates: it only applies when a project contains
 `compose-helper.sh` / `compose-helper.ps1`, so it is safe to load globally.
 
-1. Copy `rules/shared/compose-helper.md` to `~/.agents/rules/compose-helper.md`
-   (neutral shared location) and `~/.gemini/config/rules/compose-helper.md`
-   (auto-loaded by Antigravity).
-2. Cline: copy it to `~/Cline/Rules/compose-helper.md` on Linux, or
-   `~/Documents/Cline/Rules/compose-helper.md` on macOS/Windows (create the
-   directory if missing; if both exist, use the one already populated).
-3. Codex and Claude Code load global guidance from user-owned files — merge,
-   never overwrite. Append this marker-guarded block once (skip if the marker
-   is present) to **both** `~/.codex/AGENTS.md` and `~/.claude/CLAUDE.md`
-   (create either file if missing):
+1. Copy `rules/shared/compose-helper.md` to
+   `~/.agents/rules/compose-helper.md`. This neutral file is the one rule body
+   every selected host points to.
+2. For each selected harness, merge the marker-guarded block below into its
+   user-owned global instruction file:
+
+   | Harness | Instruction file |
+   | --- | --- |
+   | Antigravity CLI (`agy`) | `~/.gemini/GEMINI.md` |
+   | Codex | `~/.codex/AGENTS.md` |
+   | Claude Code | `~/.claude/CLAUDE.md` |
+   | Cline | `~/.agents/AGENTS.md` |
+   | Pi | `~/.pi/agent/AGENTS.md` |
+
+   If the marker exists, replace that block with the current text. Otherwise
+   append it once. Create a missing file, but never overwrite, reorder, or
+   delete unrelated content.
 
    ```markdown
    <!-- compose-helper:global-rule -->
@@ -79,18 +91,17 @@ The rule body self-gates: it only applies when a project contains
    <!-- /compose-helper:global-rule -->
    ```
 
-Cursor has no file-based global rules (User Rules are app settings). If
-the user works in Cursor, print the pointer block above and ask them to
-paste it into Cursor Settings → Rules once; the committed project
-`AGENTS.md` pointer from Part B is read by Cursor natively.
-
 Never write anything to `~/.codex/rules` or a project's `.codex/rules` —
 that path holds command-execution policy, not guidance.
+
+If a legacy same-tool rule exists in `~/.gemini/config/rules/` or a Cline
+Rules directory, report it and ask before removing it. Do not leave both
+routes active.
 
 ### A5. Validate and report
 
 1. Verify all global skill copies are byte-identical to the canonical source
-   and the rule copies match.
+   and `~/.agents/rules/compose-helper.md` matches its source.
 2. Remove the temporary staging directory.
 3. Report every file created, changed, or intentionally left alone, plus any
    collisions from A2. Note that this install is per-user and per-machine.
@@ -120,18 +131,26 @@ Do this in each project that should use compose-helper. These are
    > directly, never run `down` unprompted, never run the blocking
    > `up` / `logs` shorthands.
 
+   If Part C is also selected, merge the full self-gating rule there instead
+   of adding this shorter pointer; never keep both.
+
 5. Tell the user: run `./compose-helper.sh --help` to start, and ask their
    agent to use the `compose-helper` skill when editing
-   `docker-compose.yaml` (Codex: `$` mention; Claude Code, Antigravity,
-   Cline: `/compose-helper`).
+   `docker-compose.yaml`. Host shortcuts are optional: Codex uses its `$`
+   selector; Antigravity CLI and Claude Code use `/compose-helper`; Cline
+   also has the project shim `/compose-helper.md`; Pi uses
+   `/skill:compose-helper` when skill commands are enabled.
 
 ## Part C — project-level adapter install (opt-in only)
 
 Only on explicit user request (e.g. a team that wants the toolkit pinned in
 one repo): copy the skill to `.agents/skills/compose-helper/` and
-`.claude/skills/compose-helper/`, and the rule to
-`.agents/rules/compose-helper.md`, `.claude/rules/compose-helper.md`, and
-`.clinerules/compose-helper.md`, all byte-identical. Whether the team
-commits or gitignores those adapters is the project's own policy — never
-touch the project's `.gitignore` yourself; if existing ignore rules hide the
-adapters from a harness, report the exact pattern instead of changing it.
+`.claude/skills/compose-helper/` byte-identically, and copy
+`.clinerules/workflows/compose-helper.md`. Merge the self-gating rule body
+from `rules/shared/compose-helper.md` once into the project's `AGENTS.md`.
+Ensure `CLAUDE.md` imports `AGENTS.md` exactly once. Do not also copy the rule
+into host rule directories.
+
+Commit the root files, both skill trees, and Cline shim together. Never touch
+the project's `.gitignore`; if existing ignore rules hide an adapter, report
+the exact pattern instead of changing it.

@@ -14,7 +14,8 @@ Both scripts are feature-equivalent. Examples below use `./compose-helper.sh`; s
 
 ## Quick install
 
-Installation is agent-guided only — there are no install scripts. Paste this into your coding agent (Codex, Claude Code, Antigravity, or Cline; Cursor picks the skill up through the shared global copies):
+Installation is agent-guided only—there are no install scripts. Paste this
+into Antigravity CLI, Codex, Claude Code, Cline, or Pi:
 
 ```
 Fetch https://raw.githubusercontent.com/jpbaking/compose-helper/main/AGENT-INSTALL.md and follow its instructions exactly to install compose-helper. Merge with — never blindly overwrite — any existing global or project instruction files, and report every file you created or changed.
@@ -57,7 +58,7 @@ A typical day:
 
 ## Rules for AI agents
 
-If you are an AI agent (or writing automation) operating in a project that contains this script, follow these rules. Machine-readable versions ship as a shared rule ([`rules/shared/compose-helper.md`](rules/shared/compose-helper.md)) and a portable Agent Skill ([`skills/shared/compose-helper/`](skills/shared/compose-helper/SKILL.md)) — see [Agent rule & skill](#agent-rule--skill).
+If you are an AI agent (or writing automation) operating in a project that contains this script, follow these rules. Machine-readable versions ship as a shared rule ([`rules/shared/compose-helper.md`](rules/shared/compose-helper.md)) and a portable Agent Skill ([`.agents/skills/compose-helper/`](.agents/skills/compose-helper/SKILL.md)) — see [Agent rule & skill](#agent-rule--skill).
 
 1. **Always use this script** for compose operations — never `docker compose` or `docker-compose` directly. Calling docker compose yourself can create a duplicate project with a different name.
 2. **Never run `down`** unless the user explicitly asked to wipe or reset data. It deletes named volumes. To stop containers, run `stop`.
@@ -182,14 +183,21 @@ If you don't use this pattern, the `--profile build` flag is harmless — it sim
 
 ## Agent rule & skill
 
-The repo ships universal assets that teach AI coding agents — Codex, Claude Code, Google Antigravity, Cline, and Cursor — to use compose-helper safely:
+The repo ships universal assets that teach Antigravity CLI, Codex, Claude
+Code, Cline, and Pi to use compose-helper safely:
 
 | Canonical source | What it does | Installed to |
 |------|--------------|--------------|
-| [`rules/shared/compose-helper.md`](rules/shared/compose-helper.md) | Always-loaded rule: the same hard rules as [Rules for AI agents](#rules-for-ai-agents), in the agent's context on every turn, self-gated on the wrapper script's presence | `~/.agents/rules/`, `~/.gemini/config/rules/`, Cline's global Rules dir, plus pointer blocks merged into `~/.codex/AGENTS.md` and `~/.claude/CLAUDE.md` |
-| [`skills/shared/compose-helper/SKILL.md`](skills/shared/compose-helper/SKILL.md) | On-demand [Agent Skill](https://agentskills.io/): creating/modifying `docker-compose.yaml` with the `--profile build` convention, plus an edit → build → verify workflow | `~/.agents/skills/` (Codex), `~/.claude/skills/` (Claude Code), `~/.gemini/config/skills/` (Antigravity), `~/.cline/skills/` (Cline) |
+| [`rules/shared/compose-helper.md`](rules/shared/compose-helper.md) | Always-loaded rule: the same hard rules as [Rules for AI agents](#rules-for-ai-agents), self-gated on the wrapper script's presence | one body under `~/.agents/rules/`, referenced once from each selected host's global instruction file |
+| [`.agents/skills/compose-helper/SKILL.md`](.agents/skills/compose-helper/SKILL.md) | On-demand [Agent Skill](https://agentskills.io/): creating/modifying `docker-compose.yaml` with the `--profile build` convention, plus an edit → build → verify workflow | `~/.agents/skills/` (Codex + Pi), `~/.claude/skills/` (Claude Code), `~/.gemini/antigravity-cli/skills/` (Antigravity CLI), `~/.cline/skills/` (Cline) |
 
-[AGENT-INSTALL.md](./AGENT-INSTALL.md) sets these up **user-global** by default: the skill goes to each harness's global skills directory and the rule to its global rules location, self-gated so it only activates in projects that contain the wrapper script. Your repos carry only the committed `compose-helper.sh` / `.ps1` and `compose-helper.env`; teammates who want the rule & skill install them for themselves (project-level install remains an explicit opt-in). Invocation: ask your agent to use the `compose-helper` skill — Codex selects it via a `$` mention, while Claude Code, Antigravity, and Cline also support `/compose-helper`.
+[AGENT-INSTALL.md](./AGENT-INSTALL.md) sets these up **user-global** by
+default: the skill goes to each harness's global skills directory and the
+self-gated rule is referenced once from each selected host's global
+instruction file. Your repos carry only the committed `compose-helper.sh` /
+`.ps1` and `compose-helper.env`; teammates who want the rule and skill install
+them for themselves. Project-level install remains an explicit opt-in.
+Invocation is portable: ask your agent to use the `compose-helper` skill.
 
 ## License
 
