@@ -45,8 +45,7 @@ To put the wrapper into a project, ask your agent there: *"use the
 `compose-helper` skill to add compose-helper to this project."* The skill
 copies its bundled `compose-helper.sh` / `.ps1`, creates
 `compose-helper.env`, and offers to gitignore `.env.secrets`; you commit
-them. Prefer to do it by hand? See
-[Manual setup](#manual-setup).
+them. Prefer to do it by hand? See [Manual setup](#manual-setup).
 
 ## Commands
 
