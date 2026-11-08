@@ -4,11 +4,14 @@ description: >-
   Use when creating or modifying docker-compose.yaml / docker-compose.yml in a
   project that contains a compose-helper script (compose-helper.sh or
   compose-helper.ps1), or when building, starting, stopping, or debugging services in
-  such a project. Covers the "--profile build" convention for services that
-  build local images, exact script command semantics, env-file discovery, and
-  a safe edit-build-verify workflow. Trigger on: docker-compose edits, adding
-  a service, adding a Dockerfile/build block, "image not found" errors after
-  start, or any docker compose lifecycle task in a compose-helper project.
+  such a project. Also use when asked to add, set up, or update the
+  compose-helper wrapper script in a project. Covers the "--profile build"
+  convention for services that build local images, exact script command
+  semantics, env-file discovery, per-project script setup from bundled
+  assets, and a safe edit-build-verify workflow. Trigger on: docker-compose
+  edits, adding a service, adding a Dockerfile/build block, "image not found"
+  errors after start, "add compose-helper to this project", or any docker
+  compose lifecycle task in a compose-helper project.
 ---
 
 # compose-helper: compose file authoring and the `build` profile
@@ -29,6 +32,36 @@ Always go through the script (never raw `docker compose`) so the project
 name stays consistent. Any call with 2+ arguments passes straight through to
 `docker compose` with those pinned options — that is the escape hatch for
 `config`, `ps`, `exec`, non-following `logs`, etc.
+
+## Set up compose-helper in a project
+
+Do this only when the user asks to add or update compose-helper in a project.
+The scripts are bundled with this skill under `assets/` (in this skill
+folder); never download them. These are **committed project files — never
+gitignore them**, and never edit the project's `.gitignore`.
+
+1. Confirm the project root with the user: the folder holding
+   `docker-compose.yaml` (or `.yml`). If neither exists, ask whether to
+   continue.
+2. Copy `assets/compose-helper.sh` (and `assets/compose-helper.ps1` on Windows
+   or on request) into that folder; make the shell script executable.
+   Overwriting an existing copy is correct — it is a tool-owned file — but
+   tell the user if the old copy differed.
+3. `compose-helper.env`: if missing, create it from
+   `assets/compose-helper.env.example`. If present, never overwrite it; compare
+   its keys with the example and report missing keys.
+4. Optionally (ask the user) merge this pointer once into the project's
+   `AGENTS.md`, preserving all other content:
+
+   > This project manages containers through `./compose-helper.sh` (or
+   > `.\compose-helper.ps1` on Windows). If the compose-helper rules are not
+   > available to you, they are an optional user-global install — offer to
+   > install them and proceed only if the user agrees. At minimum: never call
+   > `docker compose` directly, never run `down` unprompted, never run the
+   > blocking `up` / `logs` shorthands.
+
+5. Report each file created or replaced, and tell the user to run
+   `./compose-helper.sh --help` and to commit the new files.
 
 ## The `--profile build` convention (IMPORTANT)
 

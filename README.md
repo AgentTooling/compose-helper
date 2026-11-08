@@ -15,15 +15,35 @@ Both scripts are feature-equivalent. Examples below use `./compose-helper.sh`; s
 ## Quick install
 
 Installation is agent-guided only—there are no install scripts. Paste this
-into Antigravity CLI, Codex, Claude Code, Cline, or Pi:
+into Antigravity CLI, Codex, Claude Code, Gemini CLI, Cline, or OpenCode:
 
 ```
-Fetch https://raw.githubusercontent.com/jpbaking/compose-helper/main/AGENT-INSTALL.md and follow its instructions exactly to install compose-helper. Merge with — never blindly overwrite — any existing global or project instruction files, and report every file you created or changed.
+Install compose-helper. Using git with my existing credentials (do not
+download raw files or archives), clone https://github.com/jpbaking/compose-helper
+with --depth 1 into a new temporary directory outside any project. Then read
+AGENT-INSTALL.md from that clone and follow it exactly. Merge with—never
+blindly overwrite—any existing global instruction files, ask me which
+harnesses to install for, and report every file you created or changed.
 ```
 
-The procedure in [AGENT-INSTALL.md](./AGENT-INSTALL.md) has two parts: the [agent rule & skill](#agent-rule--skill) install **user-global** (once per user, into each harness's global discovery paths — nothing is added to your repos), and the wrapper script + `compose-helper.env` install **per project** as committed files. The agent acquires the sources itself (`git clone`, repo zip, or `gh`) and merges with — never overwrites — your existing instruction files. Re-run anytime to update.
+Without a tag, the prompt installs the default branch as it is at clone time;
+add `at tag vX.Y.Z` (cloned with `--branch vX.Y.Z`) to pin a release. On a
+fork, mirror, or enterprise host, substitute the remote you clone from.
 
-Prefer to install by hand? See [Manual setup](#manual-setup).
+**What the prompt does:** your agent clones this repository with your own git
+credentials and executes [AGENT-INSTALL.md](./AGENT-INSTALL.md). It installs
+the [agent rule & skill](#agent-rule--skill) **user-global** and writes only
+to `~/.agents/skills/`, `~/.claude/skills/`,
+`~/.gemini/antigravity-cli/skills/`, `~/.agents/rules/compose-helper.md`, and
+a marker-guarded pointer block in each selected harness's global instruction
+file. Nothing is added to your repos. Re-run anytime to update; the contract
+also covers uninstall.
+
+To put the wrapper into a project, ask your agent there: *"use the
+`compose-helper` skill to add compose-helper to this project."* The skill
+copies its bundled `compose-helper.sh` / `.ps1` and creates
+`compose-helper.env`; you commit them. Prefer to do it by hand? See
+[Manual setup](#manual-setup).
 
 ## Commands
 
@@ -184,12 +204,12 @@ If you don't use this pattern, the `--profile build` flag is harmless — it sim
 ## Agent rule & skill
 
 The repo ships universal assets that teach Antigravity CLI, Codex, Claude
-Code, Cline, and Pi to use compose-helper safely:
+Code, Gemini CLI, Cline, and OpenCode to use compose-helper safely:
 
 | Canonical source | What it does | Installed to |
 |------|--------------|--------------|
 | [`rules/shared/compose-helper.md`](rules/shared/compose-helper.md) | Always-loaded rule: the same hard rules as [Rules for AI agents](#rules-for-ai-agents), self-gated on the wrapper script's presence | one body under `~/.agents/rules/`, referenced once from each selected host's global instruction file |
-| [`.agents/skills/compose-helper/SKILL.md`](.agents/skills/compose-helper/SKILL.md) | On-demand [Agent Skill](https://agentskills.io/): creating/modifying `docker-compose.yaml` with the `--profile build` convention, plus an edit → build → verify workflow | `~/.agents/skills/` (Codex + Pi), `~/.claude/skills/` (Claude Code), `~/.gemini/antigravity-cli/skills/` (Antigravity CLI), `~/.cline/skills/` (Cline) |
+| [`.agents/skills/compose-helper/SKILL.md`](.agents/skills/compose-helper/SKILL.md) | On-demand [Agent Skill](https://agentskills.io/): creating/modifying `docker-compose.yaml` with the `--profile build` convention, per-project setup from its bundled `assets/` scripts, plus an edit → build → verify workflow | `~/.agents/skills/` (Codex, Gemini CLI, Cline, OpenCode), `~/.claude/skills/` (Claude Code), `~/.gemini/antigravity-cli/skills/` (Antigravity CLI) |
 
 [AGENT-INSTALL.md](./AGENT-INSTALL.md) sets these up **user-global** by
 default: the skill goes to each harness's global skills directory and the
