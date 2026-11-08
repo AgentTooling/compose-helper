@@ -19,7 +19,7 @@ SCRIPT_DIR="$(dirname "$SCRIPT_PATH")"
 SCRIPT_NAME="$(basename "$SCRIPT_PATH")"
 SCRIPT_BASE="${SCRIPT_NAME%.*}"
 
-cd "$SCRIPT_DIR"
+cd "$SCRIPT_DIR" || exit 1
 
 # Prefer the v2 plugin ("docker compose") over the standalone v1 binary.
 # DC is an array so it expands safely regardless of whether it's one or two words.
