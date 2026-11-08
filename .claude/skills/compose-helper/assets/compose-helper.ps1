@@ -31,6 +31,8 @@ if ($LASTEXITCODE -eq 0) {
     Write-Error "neither 'docker compose' nor 'docker-compose' found"
     exit 1
 }
+# Clear the probe's exit code; the script exits with the last docker call's.
+$global:LASTEXITCODE = 0
 
 # Find compose file.
 if (Test-Path "docker-compose.yaml") {
@@ -145,7 +147,7 @@ $Remaining = if ($args.Count -gt 1) { $args[1..($args.Count - 1)] } else { @() }
 
 if ($args.Count -gt 1) {
     Invoke-DC $Command @Remaining
-    exit
+    exit $LASTEXITCODE
 }
 
 switch ($Command.ToLower()) {
@@ -153,8 +155,12 @@ switch ($Command.ToLower()) {
         Show-Usage
     }
     "up" {
+        # Stop at the first failing step and exit with its code, so a failed
+        # build does not leave the old containers running behind exit 0.
         Invoke-DC --profile build build --pull
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         Invoke-DC up -d
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         Invoke-DC logs -f "--tail=$LogsTail"
     }
     "start" {
@@ -168,9 +174,11 @@ switch ($Command.ToLower()) {
     }
     "rebuild" {
         Invoke-DC --profile build build --pull
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         Invoke-DC up -d
     }
     "restart" {
+        # No fail-fast: after a failed stop, still attempt the start.
         Invoke-DC down -t $StopTimeout --remove-orphans
         Invoke-DC up -d
     }
@@ -187,3 +195,5 @@ switch ($Command.ToLower()) {
         Invoke-DC $Command @Remaining
     }
 }
+
+exit $LASTEXITCODE

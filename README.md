@@ -54,8 +54,8 @@ Shorthand commands take **exactly one argument**. Anything else passes straight 
 
 | Command   | What it does | Caution |
 |-----------|--------------|---------|
-| `up`      | Build images → start detached → follow logs | ⏳ blocks on logs; Ctrl-C stops following, containers keep running |
-| `rebuild` | Build images → start detached | |
+| `up`      | Build images → start detached → follow logs | ⏳ blocks on logs; Ctrl-C stops following, containers keep running. Stops at the first failing step |
+| `rebuild` | Build images → start detached | if the build fails, nothing is started and the script exits with the build's code |
 | `build`   | Build images only (no start) | |
 | `pull`    | Pull images | |
 | `start`   | Start detached — **no build, no pull** | stale images if you changed a Dockerfile |

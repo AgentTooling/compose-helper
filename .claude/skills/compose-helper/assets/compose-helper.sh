@@ -145,9 +145,11 @@ case "${1:-}" in
         # --profile build targets services with a build: block, which by convention
         # are always placed under the "build" profile in docker-compose.yaml.
         # --pull ensures base images are refreshed, not served from the layer cache.
-        run_dc --profile build build --pull
-        run_dc up -d
-        run_dc logs -f --tail="$DCH_LOGS_TAIL"
+        # Stop at the first failing step and exit with its code, so a failed
+        # build does not leave the old containers running behind exit 0.
+        run_dc --profile build build --pull &&
+            run_dc up -d &&
+            run_dc logs -f --tail="$DCH_LOGS_TAIL"
         ;;
     start)
         run_dc up -d
@@ -159,10 +161,10 @@ case "${1:-}" in
         run_dc --profile build build --pull
         ;;
     rebuild)
-        run_dc --profile build build --pull
-        run_dc up -d
+        run_dc --profile build build --pull && run_dc up -d
         ;;
     restart)
+        # No fail-fast: after a failed stop, still attempt the start.
         run_dc down -t "$DCH_STOP_TIMEOUT" --remove-orphans
         run_dc up -d
         ;;

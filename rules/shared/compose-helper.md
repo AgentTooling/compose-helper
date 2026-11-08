@@ -19,7 +19,7 @@ silently create a **duplicate project** with different settings.
 | Command | Effect |
 |---------|--------|
 | `build` | `docker compose --profile build build --pull` — rebuild images only |
-| `rebuild` | Rebuild images, then start detached |
+| `rebuild` | Rebuild images, then start detached (no start if the build fails; exits non-zero) |
 | `start` | Start detached — **no build, no pull** |
 | `restart` | Stop, then start detached — **no build, no pull** |
 | `stop` | Stop containers, remove orphans — **data volumes preserved** |
