@@ -143,7 +143,9 @@ Env files: $EnvFilesText
 
 # Parse command from $args (no param block so --help is not misread as a flag).
 $Command   = if ($args.Count -gt 0) { [string]$args[0] } else { "" }
-$Remaining = if ($args.Count -gt 1) { $args[1..($args.Count - 1)] } else { @() }
+# @(...) keeps a single remaining argument an array; a bare string would be
+# splatted character by character ('logs api' -> 'logs a p i').
+$Remaining = @(if ($args.Count -gt 1) { $args[1..($args.Count - 1)] })
 
 if ($args.Count -gt 1) {
     Invoke-DC $Command @Remaining
