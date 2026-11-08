@@ -43,12 +43,16 @@ if (Test-Path "docker-compose.yaml") {
 }
 
 # Load (script_name).env -- configures DCH itself; overrides caller environment.
-# Blank lines and lines beginning with # are skipped.
+# Blank lines and lines beginning with # are skipped. One pair of matching
+# surrounding quotes is stripped from a value, as bash's `source` would.
 $ConfigFile = "$ScriptName.env"
 if (Test-Path $ConfigFile) {
     Get-Content $ConfigFile | ForEach-Object {
         if ($_ -match '^\s*([^#][^=]*)=(.*)$') {
-            [Environment]::SetEnvironmentVariable($Matches[1].Trim(), $Matches[2].Trim(), 'Process')
+            $Name  = $Matches[1].Trim()
+            $Value = $Matches[2].Trim()
+            if ($Value -match '^"(.*)"$' -or $Value -match "^'(.*)'$") { $Value = $Matches[1] }
+            [Environment]::SetEnvironmentVariable($Name, $Value, 'Process')
         }
     }
 }
@@ -60,12 +64,35 @@ $LogsTail    = if ($env:DCH_LOGS_TAIL)    { $env:DCH_LOGS_TAIL    } else { "10" 
 # Base args applied to every docker compose invocation.
 $DcOpts = @("-p", $ProjectName, "-f", $ComposeFile)
 
-# .env is passed to docker compose for container variable substitution.
-if (Test-Path ".env") {
-    $DcOpts += @("--env-file", ".env")
-} elseif (Test-Path ".config/.env") {
-    $DcOpts += @("--env-file", ".config/.env")
+# Env files are passed to docker compose as --env-file for ${VAR} substitution
+# in the compose file (not container environments; services need env_file: for
+# that). Order matters: a later file overrides keys from an earlier one.
+# DCH_ENV_FILES, if set, is an ordered whitespace-separated list of paths
+# relative to this directory; missing entries are skipped with a warning.
+# Otherwise: .env (or its .config/.env fallback), then .env.secrets last.
+$EnvFiles = @()
+if ($env:DCH_ENV_FILES) {
+    foreach ($EnvFile in ($env:DCH_ENV_FILES -split '\s+' | Where-Object { $_ })) {
+        if (Test-Path -LiteralPath $EnvFile -PathType Leaf) {
+            $EnvFiles += $EnvFile
+        } else {
+            [Console]::Error.WriteLine("Warning: DCH_ENV_FILES entry '$EnvFile' not found; skipping")
+        }
+    }
+} else {
+    if (Test-Path ".env") {
+        $EnvFiles += ".env"
+    } elseif (Test-Path ".config/.env") {
+        $EnvFiles += ".config/.env"
+    }
+    if (Test-Path -LiteralPath ".env.secrets" -PathType Leaf) {
+        $EnvFiles += ".env.secrets"
+    }
 }
+foreach ($EnvFile in $EnvFiles) {
+    $DcOpts += @("--env-file", $EnvFile)
+}
+$EnvFilesText = if ($EnvFiles.Count -gt 0) { $EnvFiles -join " " } else { "(none)" }
 
 function Invoke-DC {
     $extra = $args
@@ -99,8 +126,16 @@ Environment (set in ${ConfigFile}):
   DCH_PROJECT_NAME  Override project name (default: directory name)
   DCH_STOP_TIMEOUT  Shutdown timeout in seconds (default: 30)
   DCH_LOGS_TAIL     Log tail line count (default: 10)
+  DCH_ENV_FILES     Ordered, whitespace-separated --env-file list; later
+                    files override earlier ones (default: .env, else
+                    .config/.env, then .env.secrets; each only if present)
+
+Env files only feed `${VAR} substitution in the compose file. To pass
+variables into a container, the service also needs env_file: (for example
+[.env, .env.secrets]).
 
 Project: $ProjectName  Compose: $ComposeFile
+Env files: $EnvFilesText
 "@
 }
 

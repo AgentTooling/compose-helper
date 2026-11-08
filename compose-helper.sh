@@ -59,13 +59,35 @@ fi
 PROJECT_NAME="${DCH_PROJECT_NAME:-$(basename "$SCRIPT_DIR")}"
 DC_OPTS=(-p "$PROJECT_NAME" -f "$COMPOSE_FILE")
 
-# .env is passed to docker compose for container variable substitution.
-# .config/.env is the fallback for projects that keep config out of the root.
-if [[ -f ".env" ]]; then
-    DC_OPTS+=(--env-file ".env")
-elif [[ -f ".config/.env" ]]; then
-    DC_OPTS+=(--env-file ".config/.env")
+# Env files are passed to docker compose as --env-file for ${VAR} substitution
+# in the compose file (not container environments; services need env_file: for
+# that). Order matters: a later file overrides keys from an earlier one.
+# DCH_ENV_FILES, if set, is an ordered whitespace-separated list of paths
+# relative to this directory; missing entries are skipped with a warning.
+# Otherwise: .env (or its .config/.env fallback), then .env.secrets last.
+ENV_FILES=()
+if [[ -n "${DCH_ENV_FILES:-}" ]]; then
+    IFS=$' \t\n' read -r -d '' -a DCH_ENV_FILE_LIST <<<"$DCH_ENV_FILES" || true
+    for env_file in "${DCH_ENV_FILE_LIST[@]}"; do
+        if [[ -f "$env_file" ]]; then
+            ENV_FILES+=("$env_file")
+        else
+            echo "Warning: DCH_ENV_FILES entry '$env_file' not found; skipping" >&2
+        fi
+    done
+else
+    if [[ -f ".env" ]]; then
+        ENV_FILES+=(".env")
+    elif [[ -f ".config/.env" ]]; then
+        ENV_FILES+=(".config/.env")
+    fi
+    if [[ -f ".env.secrets" ]]; then
+        ENV_FILES+=(".env.secrets")
+    fi
 fi
+for env_file in "${ENV_FILES[@]}"; do
+    DC_OPTS+=(--env-file "$env_file")
+done
 
 DCH_STOP_TIMEOUT="${DCH_STOP_TIMEOUT:-30}"
 DCH_LOGS_TAIL="${DCH_LOGS_TAIL:-10}"
@@ -97,8 +119,16 @@ Environment (set in ${SCRIPT_BASE}.env):
   DCH_PROJECT_NAME  Override project name (default: directory name)
   DCH_STOP_TIMEOUT  Shutdown timeout in seconds (default: 30)
   DCH_LOGS_TAIL     Log tail line count (default: 10)
+  DCH_ENV_FILES     Ordered, whitespace-separated --env-file list; later
+                    files override earlier ones (default: .env, else
+                    .config/.env, then .env.secrets; each only if present)
+
+Env files only feed \${VAR} substitution in the compose file. To pass
+variables into a container, the service also needs env_file: (for example
+[.env, .env.secrets]).
 
 Project: $PROJECT_NAME  Compose: $COMPOSE_FILE
+Env files: ${ENV_FILES[*]:-(none)}
 EOF
 }
 

@@ -20,13 +20,17 @@ compose-helper is a thin wrapper around `docker compose` that lives next to
 `docker-compose.yaml`. Every invocation it makes is:
 
 ```
-docker compose -p <project> -f <compose-file> [--env-file .env|.config/.env] <args>
+docker compose -p <project> -f <compose-file> [--env-file <file> ...] <args>
 ```
 
 - `<project>` = the script's directory name, unless overridden by
   `DCH_PROJECT_NAME` in `compose-helper.env`.
 - Compose file = `docker-compose.yaml`, falling back to `docker-compose.yml`.
-- Env file = `.env` if present, else `.config/.env`, else none.
+- Env files, in order (a later file overrides keys from an earlier one):
+  `.env` if present, else `.config/.env`; then `.env.secrets` if present,
+  always last. None present → no `--env-file`. If `DCH_ENV_FILES` is set
+  (ordered, whitespace-separated paths), exactly those files are passed
+  instead; missing ones are skipped with a warning on stderr.
 
 Always go through the script (never raw `docker compose`) so the project
 name stays consistent. Any call with 2+ arguments passes straight through to
@@ -38,7 +42,8 @@ name stays consistent. Any call with 2+ arguments passes straight through to
 Do this only when the user asks to add or update compose-helper in a project.
 The scripts are bundled with this skill under `assets/` (in this skill
 folder); never download them. These are **committed project files — never
-gitignore them**, and never edit the project's `.gitignore`.
+gitignore them**. Edit the project's `.gitignore` only in step 4, and only
+with the user's consent.
 
 1. Confirm the project root with the user: the folder holding
    `docker-compose.yaml` (or `.yml`). If neither exists, ask whether to
@@ -50,7 +55,14 @@ gitignore them**, and never edit the project's `.gitignore`.
 3. `compose-helper.env`: if missing, create it from
    `assets/compose-helper.env.example`. If present, never overwrite it; compare
    its keys with the example and report missing keys.
-4. Optionally (ask the user) merge this pointer once into the project's
+4. Secrets file: in a git repository, check whether `.env.secrets` is
+   ignored with `git check-ignore -q .env.secrets` (works even if the file
+   does not exist yet). It is **not** matched by `.env` or `*.env`
+   patterns. If it is not ignored, tell the user and offer to append
+   `.env.secrets` to `.gitignore` (`.env.*` plus `!.env.example` is also
+   fine); append only if they agree, never reorder or remove other lines,
+   and re-run the check. Never commit, print, or copy `.env.secrets` values.
+5. Optionally (ask the user) merge this pointer once into the project's
    `AGENTS.md`, preserving all other content:
 
    > This project manages containers through `./compose-helper.sh` (or
@@ -60,7 +72,7 @@ gitignore them**, and never edit the project's `.gitignore`.
    > `docker compose` directly, never run `down` unprompted, never run the
    > blocking `up` / `logs` shorthands.
 
-5. Report each file created or replaced, and tell the user to run
+6. Report each file created or replaced, and tell the user to run
    `./compose-helper.sh --help` and to commit the new files.
 
 ## The `--profile build` convention (IMPORTANT)
@@ -88,7 +100,7 @@ services:
   my-app:
     image: my-app:local          # must match the builder's image: tag
     restart: unless-stopped
-    env_file: .env               # optional; see env section below
+    env_file: [.env, .env.secrets]  # optional; see env section below
     ports:
       - "8080:8080"
 
@@ -138,13 +150,29 @@ volumes:
 
 | File | Purpose |
 |------|---------|
-| `.env` (or `.config/.env` fallback) | `${VAR}` substitution inside docker-compose.yaml; auto-passed as `--env-file` |
-| `compose-helper.env` | Configures the script itself: `DCH_PROJECT_NAME`, `DCH_STOP_TIMEOUT` (default 30), `DCH_LOGS_TAIL` (default 10) |
+| `.env` (or `.config/.env` fallback) | `${VAR}` substitution inside docker-compose.yaml; auto-passed as `--env-file`. Non-secret settings (image tags, hostnames, ports) |
+| `.env.secrets` | Same, for secrets; auto-passed last, so its keys override `.env`. Must be gitignored |
+| `compose-helper.env` | Configures the script itself: `DCH_PROJECT_NAME`, `DCH_STOP_TIMEOUT` (default 30), `DCH_LOGS_TAIL` (default 10), `DCH_ENV_FILES` (ordered env-file list replacing the default) |
 
 When you reference `${VAR}` in the compose file, define it in `.env` (or
-`.config/.env`), never in `compose-helper.env`. To pass variables into a
-container's environment, additionally use `environment:` or `env_file:` on
-that service — `--env-file` alone only does substitution.
+`.config/.env`) — or in `.env.secrets` if it is secret — never in
+`compose-helper.env`.
+
+**`--env-file` only does `${VAR}` substitution in the compose file; it puts
+nothing into containers.** To pass variables into a container's
+environment, the service must also declare `env_file:` (or `environment:`
+entries). compose-helper cannot do this for you. If `.env.secrets` may be
+absent, use the long form so compose does not fail (Compose 2.24+):
+
+```yaml
+    env_file:
+      - .env
+      - path: .env.secrets
+        required: false
+```
+
+Never print or commit `.env.secrets` values. `config` without `--quiet`
+prints substituted values, secrets included — prefer `config --quiet`.
 
 ## Edit → build → verify workflow
 

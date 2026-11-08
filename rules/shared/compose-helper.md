@@ -11,7 +11,7 @@ of calling `docker compose` or `docker-compose` directly:
 | Windows | `compose-helper.ps1` | `.\compose-helper.ps1 <command>` |
 
 Why: the script pins the compose project name, auto-selects the compose file,
-and passes the right `--env-file`. Calling `docker compose` directly can
+and passes the right `--env-file` flags. Calling `docker compose` directly can
 silently create a **duplicate project** with different settings.
 
 ## Commands (single argument only)
@@ -40,7 +40,7 @@ silently create a **duplicate project** with different settings.
      `./compose-helper.sh logs --tail=100` (returns immediately, no `-f`)
 3. **Passing 2 or more arguments bypasses ALL shorthand commands** and routes
    straight to `docker compose` (still with the pinned project name, compose
-   file, and env file). So `./compose-helper.sh up -d` is raw
+   file, and env files). So `./compose-helper.sh up -d` is raw
    `docker compose up -d`, NOT the `up` shorthand. Use this deliberately for
    anything not in the table, e.g.:
    - `./compose-helper.sh ps` (single unknown arg also passes through)
@@ -54,13 +54,22 @@ silently create a **duplicate project** with different settings.
    location and always operates on the project folder it lives in. Do not
    `cd` first or pass `-f`/`-p` yourself.
 
-## Env files (two different things)
+## Env files (different things)
 
-- `.env` or `.config/.env` — variable substitution inside
-  `docker-compose.yaml`; auto-passed to docker compose as `--env-file`.
+- `.env` or `.config/.env`, then `.env.secrets` — `${VAR}` substitution
+  inside `docker-compose.yaml`; each one present is auto-passed to docker
+  compose as `--env-file`, in that order, so `.env.secrets` keys win.
+  `DCH_ENV_FILES` (an ordered, whitespace-separated list) replaces this
+  default; listed files that are missing are skipped with a warning.
+- `--env-file` does **not** put variables into containers. A service that
+  needs them must declare `env_file:` (e.g. `[.env, .env.secrets]`) or
+  `environment:`; the script cannot do that for you.
+- Treat `.env.secrets` as secret: never print or commit its values. Note
+  that `config` without `--quiet` prints substituted values, secrets
+  included.
 - `compose-helper.env` — configures the script itself
-  (`DCH_PROJECT_NAME`, `DCH_STOP_TIMEOUT`, `DCH_LOGS_TAIL`). Never put
-  container variables here.
+  (`DCH_PROJECT_NAME`, `DCH_STOP_TIMEOUT`, `DCH_LOGS_TAIL`,
+  `DCH_ENV_FILES`). Never put container variables here.
 
 ## Editing docker-compose.yaml
 

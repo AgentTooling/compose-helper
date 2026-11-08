@@ -1,6 +1,6 @@
 # compose-helper
 
-A single-file wrapper around `docker compose` that you copy into a project, next to its `docker-compose.yaml`. It pins the project name, picks the right env file, and gives you short commands for the everyday build/start/stop cycle.
+A single-file wrapper around `docker compose` that you copy into a project, next to its `docker-compose.yaml`. It pins the project name, picks the right env files, and gives you short commands for the everyday build/start/stop cycle.
 
 | Platform | File | Run as |
 |----------|------|--------|
@@ -43,8 +43,9 @@ also covers uninstall.
 
 To put the wrapper into a project, ask your agent there: *"use the
 `compose-helper` skill to add compose-helper to this project."* The skill
-copies its bundled `compose-helper.sh` / `.ps1` and creates
-`compose-helper.env`; you commit them. Prefer to do it by hand? See
+copies its bundled `compose-helper.sh` / `.ps1`, creates
+`compose-helper.env`, and offers to gitignore `.env.secrets`; you commit
+them. Prefer to do it by hand? See
 [Manual setup](#manual-setup).
 
 ## Commands
@@ -106,12 +107,15 @@ Creating or editing `docker-compose.yaml` in a project that uses this script? Fo
 Every invocation expands to:
 
 ```
-docker compose -p <project> -f <compose-file> [--env-file <env-file>] <args>
+docker compose -p <project> -f <compose-file> [--env-file <env-file> ...] <args>
 ```
 
 - **`<project>`** — the directory name the script lives in, or `DCH_PROJECT_NAME` from `compose-helper.env` if set. Pinning it prevents docker compose from deriving the name from the caller's working directory, which silently creates duplicate projects when invoked from different places or via symlink.
 - **`<compose-file>`** — `docker-compose.yaml`, falling back to `docker-compose.yml`. The script errors out if neither exists.
-- **`<env-file>`** — the first of `.env` (project root) or `.config/.env` that exists. If neither exists, no `--env-file` flag is added.
+- **`<env-file> ...`** — zero or more `--env-file` flags, in order. Docker Compose lets a later file override keys from an earlier one.
+  - **Default:** `.env` (project root), or `.config/.env` if there is no `.env`; then `.env.secrets`, always last, so its keys win. Each is passed only if it exists; if none exists, no `--env-file` flag is added.
+  - **`DCH_ENV_FILES` set** (see [Configuration](#configuration)): exactly the listed files, in the listed order. A listed file that is missing is skipped with a one-line warning on stderr. If none of them exists, no `--env-file` flag is added, and docker compose falls back to its own default (`.env` in the project folder, if present).
+  - `--env-file` only feeds `${VAR}` substitution inside the compose file — see [Env files](#env-files--dont-mix-them-up).
 
 The bash script resolves symlinks to its real location, so you can symlink it anywhere and it still operates on its own project folder. (PowerShell does not resolve symlinks — keep `compose-helper.ps1` physically in the project directory.)
 
@@ -119,7 +123,7 @@ Both scripts prefer the compose v2 plugin (`docker compose`) and fall back to th
 
 ## Pass-through to docker compose
 
-Passing **two or more arguments** — or a single argument that isn't a shorthand — routes the call directly to `docker compose`, still with the pinned project name, compose file, and env file:
+Passing **two or more arguments** — or a single argument that isn't a shorthand — routes the call directly to `docker compose`, still with the pinned project name, compose file, and env files:
 
 ```sh
 ./compose-helper.sh up               # shorthand: build → start → follow logs
@@ -142,7 +146,8 @@ my-project/
 ├── compose-helper.sh       # or compose-helper.ps1 on Windows
 ├── compose-helper.env      # optional — configures the script itself
 ├── docker-compose.yaml
-└── .env                    # optional — variables for docker-compose.yaml
+├── .env                    # optional — variables for docker-compose.yaml
+└── .env.secrets            # optional — secret variables; overrides .env; gitignore it
 ```
 
 Windows: if PowerShell blocks the script, allow local scripts once:
@@ -160,15 +165,31 @@ Script behaviour is controlled by `compose-helper.env`, placed alongside the scr
 | `DCH_PROJECT_NAME`  | *(dir name)*   | Override the docker compose project name |
 | `DCH_STOP_TIMEOUT`  | `30`           | Seconds to wait for graceful shutdown before killing containers |
 | `DCH_LOGS_TAIL`     | `10`           | Lines of existing log output shown before following live output |
+| `DCH_ENV_FILES`     | *(unset)*      | Ordered, whitespace-separated env files (relative to the project folder) to pass as `--env-file`; later files override earlier ones. Quote the value, e.g. `DCH_ENV_FILES=".env .env.local .env.secrets"`. Unset: `.env` (or `.config/.env`), then `.env.secrets` |
 
-### Two env files — don't mix them up
+### Env files — don't mix them up
 
 | File | Consumed by | Purpose |
 |------|-------------|---------|
-| `.env` (or `.config/.env`) | docker compose | `${VAR}` substitution inside `docker-compose.yaml` |
+| `.env` (or `.config/.env`) | docker compose | `${VAR}` substitution inside `docker-compose.yaml` — non-secret settings (image tags, hostnames, ports) that can be reviewed or even committed |
+| `.env.secrets` | docker compose | Same, for secrets; passed last, so its keys override `.env`. Keep it out of git: `.env.secrets` is **not** matched by `.env` or `*.env` patterns, so add `.env.secrets` (or `.env.*` with `!.env.example`) to `.gitignore` |
 | `compose-helper.env` | the script | Script settings only (`DCH_*` variables above) |
 
-Variables your containers need go in `.env`. Never put them in `compose-helper.env` — and vice versa.
+Variables for your compose file go in `.env` / `.env.secrets`. Never put them in `compose-helper.env` — and vice versa.
+
+**`--env-file` only does `${VAR}` substitution in the compose file.** It does not put anything into a container's environment. For a container to see these values, its service needs `env_file:` (or `environment:` entries that reference `${VAR}`), which compose-helper cannot add for you:
+
+```yaml
+services:
+  my-app:
+    image: my-app:local
+    env_file:
+      - .env
+      - path: .env.secrets
+        required: false     # Compose 2.24+: don't fail when the file is absent
+```
+
+The short form `env_file: [.env, .env.secrets]` also works, but fails if either file is missing.
 
 ## The `--profile build` convention (optional)
 
