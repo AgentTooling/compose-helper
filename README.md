@@ -20,16 +20,16 @@ into Antigravity CLI, Codex, Claude Code, Gemini CLI, Cline, or OpenCode:
 ```
 Install compose-helper. Using git with my existing credentials (do not
 download raw files or archives), clone
-https://github.com/AgentTooling/compose-helper at tag v6.1.0 with --depth 1 into a
+https://github.com/AgentTooling/compose-helper at tag v6.1.1 with --depth 1 into a
 new temporary directory outside any project. Then read AGENT-INSTALL.md from
 that clone and follow it exactly. Merge with—never blindly overwrite—any
 existing global instruction files, ask me which harnesses to install for, and
 report every file you created or changed.
 ```
 
-This prompt pins release `v6.1.0` (cloned with `--branch v6.1.0`). To install
+This prompt pins release `v6.1.1` (cloned with `--branch v6.1.1`). To install
 another release, change the tag; to track the default branch, drop
-`at tag v6.1.0`. On a fork, mirror, or enterprise host, substitute the remote
+`at tag v6.1.1`. On a fork, mirror, or enterprise host, substitute the remote
 you clone from.
 
 **What the prompt does:** your agent clones this repository with your own git
