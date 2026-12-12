@@ -20,7 +20,7 @@ into Antigravity CLI, Codex, Claude Code, Gemini CLI, Cline, or OpenCode:
 ```
 Install compose-helper. Using git with my existing credentials (do not
 download raw files or archives), clone
-https://github.com/jpbaking/compose-helper at tag v6.1.0 with --depth 1 into a
+https://github.com/AgentTooling/compose-helper at tag v6.1.0 with --depth 1 into a
 new temporary directory outside any project. Then read AGENT-INSTALL.md from
 that clone and follow it exactly. Merge with—never blindly overwrite—any
 existing global instruction files, ask me which harnesses to install for, and

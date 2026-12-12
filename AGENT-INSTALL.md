@@ -13,7 +13,7 @@ per-project footprint — `compose-helper.sh` / `.ps1` and `compose-helper.env`
 `assets/`, when the user asks for it in a project. Those are committed
 project files.
 
-Source remote: `https://github.com/jpbaking/compose-helper`. If the user named
+Source remote: `https://github.com/AgentTooling/compose-helper`. If the user named
 a fork, mirror, enterprise host, SSH remote, or tag, substitute it everywhere
 below.
 

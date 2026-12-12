@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Github: https://github.com/jpbaking/compose-helper
+# Github: https://github.com/AgentTooling/compose-helper
 # Author: jpbaking (https://github.com/jpbaking)
 #
 # Thin wrapper around docker compose that enforces consistent project naming,
